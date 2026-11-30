@@ -194,14 +194,6 @@ export const config = convict({
       format: String,
       default: 'http://localhost:3001',
       env: 'GRANTS_CONFIG_BROKER_API_ENDPOINT'
-    },
-    serviceAuth: {
-      enabled: {
-        doc: 'Enable service-to-service JWT on outbound backend requests',
-        format: Boolean,
-        default: isProduction,
-        env: 'BACKEND_SERVICE_AUTH_ENABLED'
-      }
     }
   },
   session: {

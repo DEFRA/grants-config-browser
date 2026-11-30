@@ -31,8 +31,8 @@ describe('Broker Auth Helper', () => {
   })
 
   describe('createApiHeadersForConfigBroker', () => {
-    it('should return JWT auth headers when serviceAuth is enabled', async () => {
-      vi.mocked(config.get).mockReturnValue(true)
+    it('should return JWT auth headers in a deployed environment', async () => {
+      vi.mocked(config.get).mockReturnValue('prod')
 
       const headers = await createApiHeadersForConfigBroker(mockRequest)
 
@@ -43,8 +43,8 @@ describe('Broker Auth Helper', () => {
       })
     })
 
-    it('should return only Content-Type header when serviceAuth is disabled', async () => {
-      vi.mocked(config.get).mockReturnValue(false)
+    it('should return only Content-Type header in the local environment', async () => {
+      vi.mocked(config.get).mockReturnValue('local')
 
       const headers = await createApiHeadersForConfigBroker(mockRequest)
 

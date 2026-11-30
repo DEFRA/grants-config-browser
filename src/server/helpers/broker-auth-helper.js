@@ -11,7 +11,9 @@ const CONTENT_TYPE_JSON = 'application/json'
 export async function createApiHeadersForConfigBroker(request) {
   const baseHeaders = { 'Content-Type': CONTENT_TYPE_JSON }
 
-  if (!config.get('backend.serviceAuth.enabled')) {
+  // Locally the broker bypasses auth, so there is no token to mint. Deployed
+  // environments always attach a service JWT.
+  if (config.get('cdpEnvironment') === 'local') {
     return baseHeaders
   }
   return createAuthenticatedHeaders(request, baseHeaders)
