@@ -194,42 +194,6 @@ export const config = convict({
       format: String,
       default: 'http://localhost:3001',
       env: 'GRANTS_CONFIG_BROKER_API_ENDPOINT'
-    },
-    serviceAuth: {
-      enabled: {
-        doc: 'Enable service-to-service JWT on outbound backend requests',
-        format: Boolean,
-        default: isProduction,
-        env: 'BACKEND_SERVICE_AUTH_ENABLED'
-      },
-      checkOnStartup: {
-        doc: 'Check service-to-service auth control on startup',
-        format: Boolean,
-        default: true,
-        env: 'CHECK_BACKEND_SERVICE_AUTH_ON_STARTUP'
-      }
-    },
-    legacyAuth: {
-      enabled: {
-        doc: 'Enable legacy auth on outbound backend requests',
-        format: Boolean,
-        default: true,
-        env: 'BACKEND_LEGACY_AUTH_ENABLED'
-      },
-      token: {
-        doc: 'Bearer token for service-to-service authentication',
-        format: String,
-        default: '',
-        env: 'GRANTS_CONFIG_BROKER_AUTH_TOKEN',
-        sensitive: true
-      },
-      encryptionKey: {
-        doc: 'Encryption key for decrypting bearer token',
-        format: String,
-        default: '',
-        env: 'GRANTS_CONFIG_BROKER_ENCRYPTION_KEY',
-        sensitive: true
-      }
     }
   },
   session: {
