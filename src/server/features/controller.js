@@ -1,5 +1,6 @@
 import { requestFromApi } from '../helpers/request-from-api.js'
 import { formatDateTime } from '../helpers/date-display.js'
+import { defaultScopeValue, scopesHaveDifferentValues } from '../helpers/scope-value.js'
 
 export const featuresController = {
   async handler(request, h) {
@@ -168,21 +169,6 @@ const modifyFeaturesForDisplay = (features) => {
 
     return { ...feature, displayValue }
   })
-}
-
-// A value keyed by scope is a non-null, non-array, non-Date object; the feature
-// value types are never plain objects, so this tells a scope-map from a scalar.
-const isScopeMap = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
-
-const defaultScopeValue = (value) => (isScopeMap(value) ? value.default : value)
-
-const scopesHaveDifferentValues = (value) => {
-  if (!isScopeMap(value)) {
-    return false
-  }
-  const distinctValues = new Set(Object.values(value).map((scopeValue) => JSON.stringify(scopeValue)))
-  return distinctValues.size > 1
 }
 
 function valueToString(value) {
