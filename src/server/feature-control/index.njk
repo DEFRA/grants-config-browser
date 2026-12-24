@@ -1,6 +1,7 @@
 {% extends 'layouts/page.njk' %}
 {% from 'govuk/components/summary-list/macro.njk' import govukSummaryList %}
 {% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/tabs/macro.njk" import govukTabs %}
 {%- from "govuk/components/tag/macro.njk" import govukTag -%}
 
 {% block content %}
@@ -16,9 +17,27 @@
       {% endif %}
 
 
-      {{ govukInsetText({
-        html: "<h2 class='govuk-heading-s govuk-!-margin-bottom-1'>Current value</h2><p class='govuk-body govuk-!-font-size-24 govuk-!-font-weight-bold'>" + formattedValue + "</p>"
-      }) }}
+      {% if hasDifferentScopeValues %}
+        <h2 class="govuk-heading-s govuk-!-margin-bottom-1">Current value</h2>
+        {% set valueTabItems = [] %}
+        {% for scopeValue in scopeValues %}
+          {% set valueTabItems = (valueTabItems.push({
+            label: scopeValue.scope,
+            id: scopeValue.id,
+            panel: {
+              html: "<p class='govuk-body govuk-!-font-size-24 govuk-!-font-weight-bold'>" + scopeValue.formattedValue + "</p>"
+            }
+          }), valueTabItems) %}
+        {% endfor %}
+        {{ govukTabs({
+          title: "Value by scope",
+          items: valueTabItems
+        }) }}
+      {% else %}
+        {{ govukInsetText({
+          html: "<h2 class='govuk-heading-s govuk-!-margin-bottom-1'>Current value</h2><p class='govuk-body govuk-!-font-size-24 govuk-!-font-weight-bold'>" + formattedValue + "</p>"
+        }) }}
+      {% endif %}
 
       <h2 class="govuk-heading-m">Details</h2>
 

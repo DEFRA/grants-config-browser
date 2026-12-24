@@ -14,8 +14,10 @@ import {
   handleListAction,
   convertValueForType,
   formatEnvironment,
-  canUserUpdate
+  canUserUpdate,
+  buildScopeValues
 } from './helpers.js'
+import { defaultScopeValue, scopesHaveDifferentValues } from '../helpers/scope-value.js'
 import { getFeatureControlSchema, validateUpdate } from './validation.js'
 
 export const detailHandler = async (request, h) => {
@@ -27,7 +29,9 @@ export const detailHandler = async (request, h) => {
 
   const { name } = request.query
 
-  const { featureControl, errorResponse } = await getFeatureControl(name, request, h)
+  // v2 so `value` is the full scope-map; the per-scope tabs need every scope's
+  // value, not just the collapsed default.
+  const { featureControl, errorResponse } = await getFeatureControl(name, request, h, { 'Accept-Version': '2' })
   if (errorResponse) {
     return errorResponse
   }
@@ -41,7 +45,9 @@ export const detailHandler = async (request, h) => {
     heading: displayName,
     technicalName: name,
     featureControl,
-    formattedValue: formatValue(value, type, true),
+    formattedValue: formatValue(defaultScopeValue(value), type, true),
+    hasDifferentScopeValues: scopesHaveDifferentValues(value),
+    scopeValues: buildScopeValues(value, type),
     formattedScopes: formatScopes(scopes),
     formattedRoles: formatRoles(roleRequired),
     formattedType: formatType(type),
@@ -95,8 +101,8 @@ export const processReactivateHandler = async (request, h) => {
   return processStatusChangeHandler(request, h, 'withdrawn', 'active', renderReactivatePage)
 }
 
-const getFeatureControl = async (name, request, h) => {
-  const result = await requestFromApi(`feature-control/${name}/detailed`, request)
+const getFeatureControl = async (name, request, h, headers = {}) => {
+  const result = await requestFromApi(`feature-control/${name}/detailed`, request, headers)
   const featureControl = result?.response
 
   if (!featureControl) {

@@ -115,6 +115,82 @@ describe('#featureControlController', () => {
       expect(breadcrumbs.eq(2).text().trim()).toBe('Test Boolean')
     })
 
+    test('Should render value-by-scope tabs when scopes have different values', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          ...featureControl,
+          name: 'SCOPED_NUMBER',
+          displayName: 'Scoped Number',
+          type: 'number',
+          value: { default: 2, 'grant.x': 5 },
+          scopes: ['grant.x']
+        }
+      })
+
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/detail?name=SCOPED_NUMBER',
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('.govuk-inset-text')).toHaveLength(0)
+      const tabLabels = $('.govuk-tabs__tab')
+        .map((_, el) => $(el).text().trim())
+        .get()
+      expect(tabLabels).toEqual(['default', 'grant.x'])
+      expect($('#scope-default').text()).toContain('2')
+      expect($('#scope-grant-x').text()).toContain('5')
+    })
+
+    test('Should render the inset, not tabs, when every scope has the same value', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          ...featureControl,
+          name: 'SAME_NUMBER',
+          displayName: 'Same Number',
+          type: 'number',
+          value: { default: 2, 'grant.x': 2 },
+          scopes: ['grant.x']
+        }
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/detail?name=SAME_NUMBER',
+        auth: { strategy: 'session', credentials }
+      })
+
+      const $ = load(result)
+      expect($('.govuk-tabs')).toHaveLength(0)
+      expect($('.govuk-inset-text').text()).toContain('Current value')
+      expect($('.govuk-inset-text').text()).toContain('2')
+    })
+
+    test('Should render the inset, not tabs, when only the default scope is set', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          ...featureControl,
+          name: 'DEFAULT_ONLY',
+          displayName: 'Default Only',
+          type: 'number',
+          value: { default: 7 },
+          scopes: []
+        }
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/detail?name=DEFAULT_ONLY',
+        auth: { strategy: 'session', credentials }
+      })
+
+      const $ = load(result)
+      expect($('.govuk-tabs')).toHaveLength(0)
+      expect($('.govuk-inset-text').text()).toContain('7')
+    })
+
     test('Should render page for list-string type', async () => {
       requestFromApi.mockResolvedValue({
         response: {
