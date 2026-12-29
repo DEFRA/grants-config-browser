@@ -118,6 +118,25 @@ const getFeatureControl = async (name, request, h, headers = {}) => {
   return { featureControl }
 }
 
+const rawValueProvidedForList = (featureControl, rawValue) => {
+  return (
+    (featureControl.type === FEATURE_CONTROL_TYPES.LIST_STRING ||
+      featureControl.type === FEATURE_CONTROL_TYPES.LIST_NUMBER) &&
+    !Array.isArray(rawValue)
+  )
+}
+
+const isModifyingList = (action) => {
+  return action === 'add-item' || action?.startsWith('remove-item-')
+}
+
+const getCurrentValue = (featureControl, scope) => {
+  // 'all' collapses every scope to one value, so there is no single "current"
+  // value to diff against — skip the not-changed check so the collapse is always
+  // allowed, even when the default is unchanged.
+  return scope === 'all' ? undefined : valueForScope(featureControl.value, scope)
+}
+
 const processUpdate = async ({ request, h, featureControl, action, rawValue, note, name, scope = 'default' }) => {
   // Switching scope re-renders with that scope's current value; it is not a
   // value submission, so skip validation and the PUT.
@@ -125,25 +144,18 @@ const processUpdate = async ({ request, h, featureControl, action, rawValue, not
     return renderUpdatePage(h, featureControl, null, note, null, scope)
   }
 
-  if (action === 'add-item' || action?.startsWith('remove-item-')) {
+  if (isModifyingList(action)) {
     const items = handleListAction(action, rawValue)
     return renderUpdatePage(h, featureControl, null, note, items, scope)
   }
 
   const user = request.auth.credentials.displayName
 
-  if (
-    (featureControl.type === FEATURE_CONTROL_TYPES.LIST_STRING ||
-      featureControl.type === FEATURE_CONTROL_TYPES.LIST_NUMBER) &&
-    !Array.isArray(rawValue)
-  ) {
+  if (rawValueProvidedForList(featureControl, rawValue)) {
     rawValue = rawValue !== undefined ? [rawValue] : []
   }
 
-  // 'all' collapses every scope to one value, so there is no single "current"
-  // value to diff against — skip the not-changed check so the collapse is always
-  // allowed, even when the default is unchanged.
-  const currentValue = scope === 'all' ? undefined : valueForScope(featureControl.value, scope)
+  const currentValue = getCurrentValue(featureControl, scope)
   const errors = validateUpdate(rawValue, currentValue, note, featureControl.type)
   if (errors.summary.length > 0) {
     return renderUpdatePage(h, featureControl, errors, note, rawValue, scope)
@@ -165,8 +177,11 @@ const processUpdate = async ({ request, h, featureControl, action, rawValue, not
     return renderUpdatePage(h, featureControl, errors, note, rawValue, scope)
   }
 
-  // success, redirect to the detail page
   return h.redirect(`/feature-control/detail?name=${name}`)
+}
+
+const getScopeText = (selectedScope) => {
+  return selectedScope === 'all' ? 'Value for all scopes' : `${selectedScope} value`
 }
 
 const renderUpdatePage = (
@@ -197,7 +212,7 @@ const renderUpdatePage = (
     scopeOptions,
     selectedScope,
     currentValue: valueForScope(featureControl.value, selectedScope),
-    valueLabel: hasScopes ? (selectedScope === 'all' ? 'Value for all scopes' : `${selectedScope} value`) : 'Value',
+    valueLabel: hasScopes ? getScopeText(selectedScope) : 'Value',
     breadcrumbs: getBreadcrumbs(displayName, name, 'update'),
     environment: formatEnvironment(config.get('cdpEnvironment'))
   })
