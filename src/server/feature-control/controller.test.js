@@ -115,6 +115,82 @@ describe('#featureControlController', () => {
       expect(breadcrumbs.eq(2).text().trim()).toBe('Test Boolean')
     })
 
+    test('Should render value-by-scope tabs when scopes have different values', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          ...featureControl,
+          name: 'SCOPED_NUMBER',
+          displayName: 'Scoped Number',
+          type: 'number',
+          value: { default: 2, 'grant.x': 5 },
+          scopes: ['grant.x']
+        }
+      })
+
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/detail?name=SCOPED_NUMBER',
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('.govuk-inset-text')).toHaveLength(0)
+      const tabLabels = $('.govuk-tabs__tab')
+        .map((_, el) => $(el).text().trim())
+        .get()
+      expect(tabLabels).toEqual(['default', 'grant.x'])
+      expect($('#scope-default').text()).toContain('2')
+      expect($('#scope-grant-x').text()).toContain('5')
+    })
+
+    test('Should render the inset, not tabs, when every scope has the same value', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          ...featureControl,
+          name: 'SAME_NUMBER',
+          displayName: 'Same Number',
+          type: 'number',
+          value: { default: 2, 'grant.x': 2 },
+          scopes: ['grant.x']
+        }
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/detail?name=SAME_NUMBER',
+        auth: { strategy: 'session', credentials }
+      })
+
+      const $ = load(result)
+      expect($('.govuk-tabs')).toHaveLength(0)
+      expect($('.govuk-inset-text').text()).toContain('Current value')
+      expect($('.govuk-inset-text').text()).toContain('2')
+    })
+
+    test('Should render the inset, not tabs, when only the default scope is set', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          ...featureControl,
+          name: 'DEFAULT_ONLY',
+          displayName: 'Default Only',
+          type: 'number',
+          value: { default: 7 },
+          scopes: []
+        }
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/detail?name=DEFAULT_ONLY',
+        auth: { strategy: 'session', credentials }
+      })
+
+      const $ = load(result)
+      expect($('.govuk-tabs')).toHaveLength(0)
+      expect($('.govuk-inset-text').text()).toContain('7')
+    })
+
     test('Should render page for list-string type', async () => {
       requestFromApi.mockResolvedValue({
         response: {
@@ -624,6 +700,80 @@ describe('#featureControlController', () => {
       expect($('input[name="value"][value="false"]').is(':checked')).toBe(false)
     })
 
+    const scopedNumberFeature = {
+      name: 'EXAMPLE_NUMBER',
+      displayName: 'Example Number',
+      type: 'number',
+      value: { default: 2, 'grant.playground': 5 },
+      description: 'A scoped number',
+      status: 'active',
+      scopes: ['grant.playground']
+    }
+
+    test('Should render the scope dropdown and default-value label for a scoped feature', async () => {
+      requestFromApi.mockResolvedValue({ response: scopedNumberFeature })
+
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/feature-control/update?name=EXAMPLE_NUMBER',
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      const scopeOptions = $('select[name="scope"] option')
+        .map((_, el) => $(el).attr('value'))
+        .get()
+      expect(scopeOptions).toEqual(['all', 'default', 'grant.playground'])
+      expect($('select[name="scope"] option[value="all"]').text().trim()).toBe('All scopes')
+      expect($('button[name="action"][value="change-scope"]')).toHaveLength(1)
+      expect($('label[for="value"], legend').text()).toContain('default value')
+      expect($('textarea[name="value"]').val().trim()).toBe('2')
+    })
+
+    test('Should PUT scope "all" and collapse, even when the value equals the current default', async () => {
+      requestFromApi.mockResolvedValueOnce({ response: scopedNumberFeature })
+      requestFromApi.mockResolvedValueOnce({ status: statusCodes.accepted })
+
+      const {
+        headers: { location },
+        statusCode
+      } = await server.inject({
+        method: 'POST',
+        url: '/feature-control/update',
+        payload: { name: 'EXAMPLE_NUMBER', scope: 'all', value: '2', note: 'Collapse to one value' },
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.moved)
+      expect(location).toBe('/feature-control/detail?name=EXAMPLE_NUMBER')
+      expect(requestFromApi).toHaveBeenLastCalledWith('feature-control/value', expect.anything(), {}, 'PUT', {
+        name: 'EXAMPLE_NUMBER',
+        value: 2,
+        user: 'User A',
+        note: 'Collapse to one value',
+        scope: 'all'
+      })
+    })
+
+    test('Should pre-fill the selected scope value and relabel when Change scope is clicked', async () => {
+      requestFromApi.mockResolvedValue({ response: scopedNumberFeature })
+
+      const { result, statusCode } = await server.inject({
+        method: 'POST',
+        url: '/feature-control/update',
+        payload: { name: 'EXAMPLE_NUMBER', scope: 'grant.playground', value: '2', note: '', action: 'change-scope' },
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('textarea[name="value"]').val().trim()).toBe('5')
+      expect($('label[for="value"], legend').text()).toContain('grant.playground value')
+      // Only the GET happened; Change scope must not issue a PUT.
+      expect(requestFromApi).toHaveBeenCalledTimes(1)
+    })
+
     test('Should render update page for list-string type', async () => {
       requestFromApi.mockResolvedValue({
         response: {
@@ -755,8 +905,67 @@ describe('#featureControlController', () => {
         name: 'TEST_BOOLEAN',
         value: false,
         user: 'User A',
-        note: 'Changing value'
+        note: 'Changing value',
+        scope: 'default'
       })
+    })
+
+    test('Should PUT the selected scope on a scoped update', async () => {
+      requestFromApi.mockResolvedValueOnce({
+        response: {
+          name: 'EXAMPLE_NUMBER',
+          displayName: 'Example Number',
+          type: 'number',
+          value: { default: 2, 'grant.playground': 5 },
+          status: 'active',
+          scopes: ['grant.playground']
+        }
+      })
+      requestFromApi.mockResolvedValueOnce({ status: statusCodes.accepted })
+
+      const {
+        headers: { location },
+        statusCode
+      } = await server.inject({
+        method: 'POST',
+        url: '/feature-control/update',
+        payload: { name: 'EXAMPLE_NUMBER', scope: 'grant.playground', value: '9', note: 'Changing scope value' },
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.moved)
+      expect(location).toBe('/feature-control/detail?name=EXAMPLE_NUMBER')
+      expect(requestFromApi).toHaveBeenLastCalledWith('feature-control/value', expect.anything(), {}, 'PUT', {
+        name: 'EXAMPLE_NUMBER',
+        value: 9,
+        user: 'User A',
+        note: 'Changing scope value',
+        scope: 'grant.playground'
+      })
+    })
+
+    test('Should error when the value equals the selected scope current value', async () => {
+      requestFromApi.mockResolvedValue({
+        response: {
+          name: 'EXAMPLE_NUMBER',
+          displayName: 'Example Number',
+          type: 'number',
+          value: { default: 2, 'grant.playground': 5 },
+          status: 'active',
+          scopes: ['grant.playground']
+        }
+      })
+
+      const { result, statusCode } = await server.inject({
+        method: 'POST',
+        url: '/feature-control/update',
+        payload: { name: 'EXAMPLE_NUMBER', scope: 'grant.playground', value: '5', note: 'Same as scope value' },
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('.govuk-error-summary').text()).toContain('The value must be different from the current value')
     })
 
     test('Should show error on API failure', async () => {

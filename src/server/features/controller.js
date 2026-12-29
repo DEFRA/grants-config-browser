@@ -1,5 +1,6 @@
 import { requestFromApi } from '../helpers/request-from-api.js'
 import { formatDateTime } from '../helpers/date-display.js'
+import { defaultScopeValue, scopesHaveDifferentValues } from '../helpers/scope-value.js'
 
 export const featuresController = {
   async handler(request, h) {
@@ -44,7 +45,7 @@ export const buildTableHeaders = () => {
       classes: 'col-12'
     },
     {
-      text: 'Value',
+      text: 'Default Value',
       attributes: {
         'aria-sort': 'none'
       },
@@ -88,7 +89,7 @@ export const buildTableRows = (features) => {
                   <dd class="govuk-summary-list__value">${feature.scopes}</dd>
                 </div>
                 <div class="govuk-summary-list__row">
-                  <dt class="govuk-summary-list__key">Value</dt>
+                  <dt class="govuk-summary-list__key">Default Value</dt>
                   <dd class="govuk-summary-list__value">${detailsDisplayValue(feature.value)}</dd>
                 </div>
               </dl>
@@ -120,9 +121,11 @@ const getFeatures = async (request, name, displayName, scope, status) => {
   const filters = { name, displayName, scope, status }
   const endpoint = buildEndpointWithQueryParams('feature-controls', filters)
 
+  // Ask the broker for v2 so each item's `value` is the full scope-map (value
+  // per scope); v1 would collapse it to just the default scope.
   const {
     response: { items, uniqueScopes }
-  } = await requestFromApi(endpoint, request)
+  } = await requestFromApi(endpoint, request, { 'Accept-Version': '2' })
 
   return {
     features: modifyFeaturesForDisplay(items),
@@ -156,10 +159,13 @@ const modifyFeaturesForDisplay = (features) => {
   const maxLengthWithoutEllipsis = maxLength - ellipsis.length
 
   return features.map((feature) => {
-    // value altered for display beyond 'maxLength'
-    const valueAsString = valueToString(feature.value)
-    const displayValue =
+    // The column shows the default-scope value, altered for display beyond
+    // 'maxLength'. A leading '*' flags that other scopes hold a different value
+    // (explained by the inset note on the page).
+    const valueAsString = valueToString(defaultScopeValue(feature.value))
+    const truncated =
       valueAsString.length > maxLength ? valueAsString.substring(0, maxLengthWithoutEllipsis) + ellipsis : valueAsString
+    const displayValue = scopesHaveDifferentValues(feature.value) ? `*${truncated}` : truncated
 
     return { ...feature, displayValue }
   })
@@ -173,9 +179,10 @@ function valueToString(value) {
 }
 
 const detailsDisplayValue = (value) => {
-  if (Array.isArray(value)) {
-    const items = value.map((v) => `<li>${v}</li>`).join('')
+  const resolved = defaultScopeValue(value)
+  if (Array.isArray(resolved)) {
+    const items = resolved.map((v) => `<li>${v}</li>`).join('')
     return `<ul class="govuk-list govuk-list--bullet">${items}</ul>`
   }
-  return value
+  return resolved
 }

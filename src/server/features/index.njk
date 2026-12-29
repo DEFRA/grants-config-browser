@@ -5,6 +5,7 @@
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
 
 {% block content %}
 
@@ -99,6 +100,10 @@
           </div>
         </div>
       </form>
+
+      {{ govukInsetText({
+        text: "Elements with an asterisk (*) have scopes with different value"
+      }) }}
 
       <div class="govuk-body govuk-!-margin-top-2" data-testid="features-page-body">
         {% if featureTableRows.length %}

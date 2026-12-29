@@ -1,4 +1,5 @@
 import { formatDateExplicit, formatDateTime, formatDateTimeExplicit } from '../helpers/date-display.js'
+import { isScopeMap } from '../helpers/scope-value.js'
 import { FEATURE_CONTROL_TYPES, TYPE_LABELS, DEFAULT_TYPE_LABEL, ENVIRONMENT_LABELS } from './constants.js'
 
 export const getBreadcrumbs = (displayName, name, amendType = null) => {
@@ -79,6 +80,18 @@ export const formatValue = (value, type, isHtml = false) => {
 }
 
 export const formatScopes = (scopes) => (Array.isArray(scopes) && scopes.length > 0 ? wrapInList(scopes) : '')
+
+// One entry per scope (including `default`) for the per-scope value tabs, each
+// with the value formatted for display and a DOM-safe id for the tab anchor. A
+// scalar value is treated as a lone `default` scope.
+export const buildScopeValues = (value, type) => {
+  const scopeMap = isScopeMap(value) ? value : { default: value }
+  return Object.entries(scopeMap).map(([scope, scopeValue]) => ({
+    scope,
+    id: `scope-${scope.replace(/[^a-z0-9]+/gi, '-')}`,
+    formattedValue: formatValue(scopeValue, type, true)
+  }))
+}
 
 export const formatRoles = (roles) =>
   Array.isArray(roles) && roles.length > 0 ? wrapInList(roles) : 'No role required'

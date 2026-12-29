@@ -95,8 +95,84 @@ describe('#featuresController', () => {
     expect(descriptionRow.find('.govuk-summary-list__value').text().trim()).toBe('Description for feature one')
     const scopesRow = summaryRows.filter((_, el) => $(el).find('.govuk-summary-list__key').text().trim() === 'Scopes')
     expect(scopesRow.find('.govuk-summary-list__value').text().trim()).toBe('Scope A')
-    const valueRow = summaryRows.filter((_, el) => $(el).find('.govuk-summary-list__key').text().trim() === 'Value')
+    const valueRow = summaryRows.filter(
+      (_, el) => $(el).find('.govuk-summary-list__key').text().trim() === 'Default Value'
+    )
     expect(valueRow.find('.govuk-summary-list__value').text().trim()).toBe('true')
+  })
+
+  test('Should prefix an asterisk and show the default value when scopes differ', async () => {
+    const mockFeatures = {
+      items: [
+        {
+          name: 'SCOPED_FEATURE',
+          displayName: 'Scoped Feature',
+          value: { default: 2, 'grant.x': 5 },
+          description: 'Desc',
+          scopes: 'grant.x',
+          lastUpdated: '2024-01-01T12:00:00Z',
+          status: 'active'
+        }
+      ],
+      uniqueScopes: ['grant.x']
+    }
+    requestFromApi.mockResolvedValueOnce({ response: mockFeatures })
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/features',
+      auth: { strategy: 'session', credentials }
+    })
+
+    const $ = load(result)
+    const row = $('tbody tr').eq(0)
+    expect(row.find('td').eq(2).text().trim()).toBe('*2')
+
+    const valueRow = row
+      .find('details')
+      .find('.govuk-summary-list__row')
+      .filter((_, el) => $(el).find('.govuk-summary-list__key').text().trim() === 'Default Value')
+    expect(valueRow.find('.govuk-summary-list__value').text().trim()).toBe('2')
+  })
+
+  test('Should not prefix an asterisk when every scope has the same value', async () => {
+    const mockFeatures = {
+      items: [
+        {
+          name: 'SAME_FEATURE',
+          displayName: 'Same Feature',
+          value: { default: 2, 'grant.x': 2 },
+          description: 'Desc',
+          scopes: 'grant.x',
+          lastUpdated: '2024-01-01T12:00:00Z',
+          status: 'active'
+        }
+      ],
+      uniqueScopes: ['grant.x']
+    }
+    requestFromApi.mockResolvedValueOnce({ response: mockFeatures })
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/features',
+      auth: { strategy: 'session', credentials }
+    })
+
+    const $ = load(result)
+    expect($('tbody tr').eq(0).find('td').eq(2).text().trim()).toBe('2')
+  })
+
+  test('Should show the asterisk inset note', async () => {
+    requestFromApi.mockResolvedValueOnce({ response: { items: [], uniqueScopes: [] } })
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/features',
+      auth: { strategy: 'session', credentials }
+    })
+
+    const $ = load(result)
+    expect($('.govuk-inset-text').text()).toContain('Elements with an asterisk (*) have scopes with different value')
   })
 
   test('Should display WITHDRAWN tag for withdrawn and removed features', async () => {
@@ -164,7 +240,13 @@ describe('#featuresController', () => {
       }
     })
 
-    expect(requestFromApi).toHaveBeenCalledWith(`feature-controls?name=${nameFilter}&status=active`, expect.anything())
+    expect(requestFromApi).toHaveBeenCalledWith(
+      `feature-controls?name=${nameFilter}&status=active`,
+      expect.anything(),
+      {
+        'Accept-Version': '2'
+      }
+    )
   })
 
   test('Should call API with displayName filter from query params', async () => {
@@ -183,7 +265,10 @@ describe('#featuresController', () => {
 
     expect(requestFromApi).toHaveBeenCalledWith(
       `feature-controls?displayName=Test+Feature&status=active`,
-      expect.anything()
+      expect.anything(),
+      {
+        'Accept-Version': '2'
+      }
     )
   })
 
@@ -205,7 +290,8 @@ describe('#featuresController', () => {
 
     expect(requestFromApi).toHaveBeenCalledWith(
       `feature-controls?name=${nameFilter}&displayName=Test+Feature&scope=Scope+A&status=active`,
-      expect.anything()
+      expect.anything(),
+      { 'Accept-Version': '2' }
     )
   })
 
@@ -329,7 +415,7 @@ describe('#featuresController', () => {
     // Check expanded details for array value
     const details = row.find('td').eq(0).find('details')
     const valueRow = details.find('.govuk-summary-list__row').filter((_, el) => {
-      return $(el).find('.govuk-summary-list__key').text().trim() === 'Value'
+      return $(el).find('.govuk-summary-list__key').text().trim() === 'Default Value'
     })
     const valueContent = valueRow.find('.govuk-summary-list__value')
     expect(valueContent.find('ul').hasClass('govuk-list')).toBe(true)
@@ -371,7 +457,7 @@ describe('#featuresController', () => {
       }
     })
 
-    expect(requestFromApi).toHaveBeenCalledWith('feature-controls', expect.anything())
+    expect(requestFromApi).toHaveBeenCalledWith('feature-controls', expect.anything(), { 'Accept-Version': '2' })
   })
 
   test('Should handle inactive features correctly', async () => {
@@ -479,7 +565,7 @@ describe('#featuresController', () => {
           credentials
         }
       })
-      expect(requestFromApi).toHaveBeenCalledWith(combo.expected, expect.anything())
+      expect(requestFromApi).toHaveBeenCalledWith(combo.expected, expect.anything(), { 'Accept-Version': '2' })
     }
   })
 })
