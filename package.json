@@ -100,15 +100,15 @@
     "postcss-loader": "8.2.2",
     "prettier": "3.10.3",
     "sass-embedded": "1.109.0",
-    "sass-loader": "17.1.1",
+    "sass-loader": "17.2.0",
     "source-map-loader": "5.0.0",
     "stylelint": "17.15.0",
     "stylelint-config-gds": "3.0.0",
     "terser-webpack-plugin": "5.6.1",
     "vitest": "5.1.2",
     "vitest-fetch-mock": "0.4.5",
-    "webpack": "5.113.0",
-    "webpack-assets-manifest": "6.5.6",
+    "webpack": "5.114.1",
+    "webpack-assets-manifest": "6.5.7",
     "webpack-cli": "7.3.3"
   },
   "overrides": {
