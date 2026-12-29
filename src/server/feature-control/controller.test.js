@@ -724,10 +724,36 @@ describe('#featureControlController', () => {
       const scopeOptions = $('select[name="scope"] option')
         .map((_, el) => $(el).attr('value'))
         .get()
-      expect(scopeOptions).toEqual(['default', 'grant.playground'])
+      expect(scopeOptions).toEqual(['all', 'default', 'grant.playground'])
+      expect($('select[name="scope"] option[value="all"]').text().trim()).toBe('All scopes')
       expect($('button[name="action"][value="change-scope"]')).toHaveLength(1)
       expect($('label[for="value"], legend').text()).toContain('default value')
       expect($('textarea[name="value"]').val().trim()).toBe('2')
+    })
+
+    test('Should PUT scope "all" and collapse, even when the value equals the current default', async () => {
+      requestFromApi.mockResolvedValueOnce({ response: scopedNumberFeature })
+      requestFromApi.mockResolvedValueOnce({ status: statusCodes.accepted })
+
+      const {
+        headers: { location },
+        statusCode
+      } = await server.inject({
+        method: 'POST',
+        url: '/feature-control/update',
+        payload: { name: 'EXAMPLE_NUMBER', scope: 'all', value: '2', note: 'Collapse to one value' },
+        auth: { strategy: 'session', credentials }
+      })
+
+      expect(statusCode).toBe(statusCodes.moved)
+      expect(location).toBe('/feature-control/detail?name=EXAMPLE_NUMBER')
+      expect(requestFromApi).toHaveBeenLastCalledWith('feature-control/value', expect.anything(), {}, 'PUT', {
+        name: 'EXAMPLE_NUMBER',
+        value: 2,
+        user: 'User A',
+        note: 'Collapse to one value',
+        scope: 'all'
+      })
     })
 
     test('Should pre-fill the selected scope value and relabel when Change scope is clicked', async () => {

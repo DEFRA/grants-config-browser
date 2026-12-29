@@ -140,7 +140,10 @@ const processUpdate = async ({ request, h, featureControl, action, rawValue, not
     rawValue = rawValue !== undefined ? [rawValue] : []
   }
 
-  const currentValue = valueForScope(featureControl.value, scope)
+  // 'all' collapses every scope to one value, so there is no single "current"
+  // value to diff against — skip the not-changed check so the collapse is always
+  // allowed, even when the default is unchanged.
+  const currentValue = scope === 'all' ? undefined : valueForScope(featureControl.value, scope)
   const errors = validateUpdate(rawValue, currentValue, note, featureControl.type)
   if (errors.summary.length > 0) {
     return renderUpdatePage(h, featureControl, errors, note, rawValue, scope)
@@ -176,9 +179,9 @@ const renderUpdatePage = (
 ) => {
   const { name, displayName } = featureControl
   const hasScopes = Array.isArray(featureControl.scopes) && featureControl.scopes.length > 0
-  const scopeOptions = ['default', ...(featureControl.scopes ?? [])].map((scope) => ({
+  const scopeOptions = ['all', 'default', ...(featureControl.scopes ?? [])].map((scope) => ({
     value: scope,
-    text: scope,
+    text: scope === 'all' ? 'All scopes' : scope,
     selected: scope === selectedScope
   }))
 
@@ -194,7 +197,7 @@ const renderUpdatePage = (
     scopeOptions,
     selectedScope,
     currentValue: valueForScope(featureControl.value, selectedScope),
-    valueLabel: hasScopes ? `${selectedScope} value` : 'Value',
+    valueLabel: hasScopes ? (selectedScope === 'all' ? 'Value for all scopes' : `${selectedScope} value`) : 'Value',
     breadcrumbs: getBreadcrumbs(displayName, name, 'update'),
     environment: formatEnvironment(config.get('cdpEnvironment'))
   })
