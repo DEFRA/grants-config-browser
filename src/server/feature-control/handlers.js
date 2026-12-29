@@ -17,7 +17,7 @@ import {
   canUserUpdate,
   buildScopeValues
 } from './helpers.js'
-import { defaultScopeValue, scopesHaveDifferentValues } from '../helpers/scope-value.js'
+import { defaultScopeValue, scopesHaveDifferentValues, valueForScope } from '../helpers/scope-value.js'
 import { getFeatureControlSchema, validateUpdate } from './validation.js'
 
 export const detailHandler = async (request, h) => {
@@ -65,7 +65,11 @@ export const updateHandler = async (request, h) => {
     return h.redirect('/features')
   }
 
-  const { featureControl, errorResponse } = await getFeatureControlForUpdate(request.query.name, request, h, 'active')
+  // v2 so `value` is the full scope-map; the scope picker pre-fills and validates
+  // against each scope's own current value.
+  const { featureControl, errorResponse } = await getFeatureControlForUpdate(request.query.name, request, h, 'active', {
+    'Accept-Version': '2'
+  })
   if (errorResponse) {
     return errorResponse
   }
@@ -74,15 +78,17 @@ export const updateHandler = async (request, h) => {
 }
 
 export const processUpdateHandler = async (request, h) => {
-  const { name, note, action } = request.payload
+  const { name, note, action, scope = 'default' } = request.payload
   const { value: rawValue } = request.payload
 
-  const { featureControl, errorResponse } = await getFeatureControlForUpdate(name, request, h, 'active')
+  const { featureControl, errorResponse } = await getFeatureControlForUpdate(name, request, h, 'active', {
+    'Accept-Version': '2'
+  })
   if (errorResponse) {
     return errorResponse
   }
 
-  return processUpdate({ request, h, featureControl, action, rawValue, note, name })
+  return processUpdate({ request, h, featureControl, action, rawValue, note, name, scope })
 }
 
 export const withdrawHandler = async (request, h) => {
@@ -112,10 +118,16 @@ const getFeatureControl = async (name, request, h, headers = {}) => {
   return { featureControl }
 }
 
-const processUpdate = async ({ request, h, featureControl, action, rawValue, note, name }) => {
+const processUpdate = async ({ request, h, featureControl, action, rawValue, note, name, scope = 'default' }) => {
+  // Switching scope re-renders with that scope's current value; it is not a
+  // value submission, so skip validation and the PUT.
+  if (action === 'change-scope') {
+    return renderUpdatePage(h, featureControl, null, note, null, scope)
+  }
+
   if (action === 'add-item' || action?.startsWith('remove-item-')) {
     const items = handleListAction(action, rawValue)
-    return renderUpdatePage(h, featureControl, null, note, items)
+    return renderUpdatePage(h, featureControl, null, note, items, scope)
   }
 
   const user = request.auth.credentials.displayName
@@ -128,26 +140,47 @@ const processUpdate = async ({ request, h, featureControl, action, rawValue, not
     rawValue = rawValue !== undefined ? [rawValue] : []
   }
 
-  const errors = validateUpdate(rawValue, featureControl.value, note, featureControl.type)
+  const currentValue = valueForScope(featureControl.value, scope)
+  const errors = validateUpdate(rawValue, currentValue, note, featureControl.type)
   if (errors.summary.length > 0) {
-    return renderUpdatePage(h, featureControl, errors, note, rawValue)
+    return renderUpdatePage(h, featureControl, errors, note, rawValue, scope)
   }
 
   const value = convertValueForType(rawValue, featureControl.type)
+  const hasScopes = Array.isArray(featureControl.scopes) && featureControl.scopes.length > 0
 
-  const result = await requestFromApi(`feature-control/value`, request, {}, 'PUT', { name, value, user, note })
+  const result = await requestFromApi(`feature-control/value`, request, {}, 'PUT', {
+    name,
+    value,
+    user,
+    note,
+    ...(hasScopes && { scope })
+  })
 
   if (result?.status !== statusCodes.accepted) {
     errors.summary.push({ text: apiCommsErrorMessage })
-    return renderUpdatePage(h, featureControl, errors, note, rawValue)
+    return renderUpdatePage(h, featureControl, errors, note, rawValue, scope)
   }
 
   // success, redirect to the detail page
   return h.redirect(`/feature-control/detail?name=${name}`)
 }
 
-const renderUpdatePage = (h, featureControl, errors = null, note = '', submittedValue = null) => {
+const renderUpdatePage = (
+  h,
+  featureControl,
+  errors = null,
+  note = '',
+  submittedValue = null,
+  selectedScope = 'default'
+) => {
   const { name, displayName } = featureControl
+  const hasScopes = Array.isArray(featureControl.scopes) && featureControl.scopes.length > 0
+  const scopeOptions = ['default', ...(featureControl.scopes ?? [])].map((scope) => ({
+    value: scope,
+    text: scope,
+    selected: scope === selectedScope
+  }))
 
   return h.view('feature-control/update', {
     pageTitle: (errors ? 'Error: ' : '') + `Update feature control - ${displayName}`,
@@ -157,6 +190,11 @@ const renderUpdatePage = (h, featureControl, errors = null, note = '', submitted
     errors,
     note,
     submittedValue,
+    hasScopes,
+    scopeOptions,
+    selectedScope,
+    currentValue: valueForScope(featureControl.value, selectedScope),
+    valueLabel: hasScopes ? `${selectedScope} value` : 'Value',
     breadcrumbs: getBreadcrumbs(displayName, name, 'update'),
     environment: formatEnvironment(config.get('cdpEnvironment'))
   })
@@ -192,8 +230,8 @@ const renderReactivatePage = (h, featureControl, errors = null, note = '') => {
   })
 }
 
-const getFeatureControlForUpdate = async (name, request, h, requiredStatus) => {
-  const { featureControl, errorResponse } = await getFeatureControl(name, request, h)
+const getFeatureControlForUpdate = async (name, request, h, requiredStatus, headers = {}) => {
+  const { featureControl, errorResponse } = await getFeatureControl(name, request, h, headers)
   if (errorResponse) {
     return { errorResponse }
   }

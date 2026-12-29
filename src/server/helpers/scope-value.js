@@ -5,6 +5,10 @@ export const isScopeMap = (value) =>
 
 export const defaultScopeValue = (value) => (isScopeMap(value) ? value.default : value)
 
+// The value for a single scope: a scope-map returns the scope's own entry, or
+// `default` when it has none; a scalar is returned as-is.
+export const valueForScope = (value, scope) => (isScopeMap(value) ? (value[scope] ?? value.default) : value)
+
 export const scopesHaveDifferentValues = (value) => {
   if (!isScopeMap(value)) {
     return false

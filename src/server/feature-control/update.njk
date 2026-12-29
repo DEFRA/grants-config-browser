@@ -5,6 +5,7 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
 
 {% block content %}
   {% if errors %}
@@ -30,13 +31,39 @@
       }) }}
       <form method="post">
         <input type="hidden" name="name" value="{{ technicalName }}">
+        {% if hasScopes %}
+          <div class="govuk-grid-row govuk-!-margin-bottom-4">
+            <div class="govuk-grid-column-three-quarters">
+              {{ govukSelect({
+                id: "scope",
+                name: "scope",
+                label: {
+                  text: "Scope",
+                  classes: "govuk-label--m"
+                },
+                hint: {
+                  text: "Choose a scope then select Change scope to edit its value."
+                },
+                items: scopeOptions
+              }) }}
+            </div>
+            <div class="govuk-grid-column-one-quarter">
+              {{ govukButton({
+                text: "Change scope",
+                name: "action",
+                value: "change-scope",
+                classes: "govuk-button--secondary"
+              }) }}
+            </div>
+          </div>
+        {% endif %}
         {% if featureControl.type === 'boolean' %}
           {{ govukRadios({
             name: "value",
             errorMessage: errors.value if errors.value,
             fieldset: {
               legend: {
-                text: "Value",
+                text: valueLabel,
                 isPageHeading: false,
                 classes: "govuk-fieldset__legend--m"
               }
@@ -45,12 +72,12 @@
               {
                 value: "true",
                 text: "True",
-                checked: submittedValue === "true" if submittedValue != null else featureControl.value === true
+                checked: submittedValue === "true" if submittedValue != null else currentValue === true
               },
               {
                 value: "false",
                 text: "False",
-                checked: submittedValue === "false" if submittedValue != null else featureControl.value === false
+                checked: submittedValue === "false" if submittedValue != null else currentValue === false
               }
             ]
           }) }}
@@ -58,19 +85,19 @@
           {{ govukTextarea({
             name: "value",
             id: "value",
-            value: submittedValue if submittedValue != null else featureControl.value,
+            value: submittedValue if submittedValue != null else currentValue,
             errorMessage: errors.value if errors.value,
             label: {
-              text: "Value",
+              text: valueLabel,
               classes: "govuk-label--m"
             }
           }) }}
         {% elif featureControl.type === 'list-string' or featureControl.type === 'list-number' %}
-          {% set listItems = submittedValue if submittedValue != null else (featureControl.value if featureControl.value else ['']) %}
+          {% set listItems = submittedValue if submittedValue != null else (currentValue if currentValue else ['']) %}
           <div class="govuk-form-group {{ 'govuk-form-group--error' if errors.value }}">
             <fieldset class="govuk-fieldset">
               <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
-                Value
+                {{ valueLabel }}
               </legend>
               {% if errors.value %}
                 <p id="value-error" class="govuk-error-message">
